@@ -43,6 +43,7 @@ types:
   - runtime
   - secret_store
   - identity_scheme
+  - topology
 
 plugins:
   - type: engine_tool_provider
@@ -1052,6 +1053,87 @@ plugins:
       - identity_guard
     attributes:
       identity_guard: true
+
+  - type: topology
+    name: p2p_pairs
+    urn: mas.topology.p2p_pairs
+    module: mas.library.standard.plugins.topology.shapes
+    class: P2pPairs
+    shortcuts:
+      - p2p_pairs
+    description: Agents paired in roster order; each pair talks both ways, nobody else.
+  - type: topology
+    name: full_mesh
+    urn: mas.topology.full_mesh
+    module: mas.library.standard.plugins.topology.shapes
+    class: FullMesh
+    shortcuts:
+      - full_mesh
+    description: Every agent reaches every other, one channel per pair.
+  - type: topology
+    name: star
+    urn: mas.topology.star
+    module: mas.library.standard.plugins.topology.shapes
+    class: Star
+    shortcuts:
+      - star
+    description: One hub and leaves; the hub reaches the leaves, optionally both ways.
+  - type: topology
+    name: ring
+    urn: mas.topology.ring
+    module: mas.library.standard.plugins.topology.shapes
+    class: Ring
+    shortcuts:
+      - ring
+    description: Each agent joined to the next, the last to the first; heals around a failed member.
+  - type: topology
+    name: tree
+    urn: mas.topology.tree
+    module: mas.library.standard.plugins.topology.shapes
+    class: Tree
+    shortcuts:
+      - tree
+    description: A complete tree filled level by level with a fixed fanout.
+  - type: topology
+    name: shared_channel
+    urn: mas.topology.shared_channel
+    module: mas.library.standard.plugins.topology.shapes
+    class: SharedChannel
+    shortcuts:
+      - shared_channel
+    description: One channel all agents share.
+  - type: topology
+    name: pipeline
+    urn: mas.topology.pipeline
+    module: mas.library.standard.plugins.topology.shapes
+    class: Pipeline
+    shortcuts:
+      - pipeline
+    description: A path along which each agent hands over to the next.
+  - type: topology
+    name: partitioned
+    urn: mas.topology.partitioned
+    module: mas.library.standard.plugins.topology.shapes
+    class: Partitioned
+    shortcuts:
+      - partitioned
+    description: Disjoint parts, each a full mesh inside and closed to the others.
+  - type: topology
+    name: small_world
+    urn: mas.topology.small_world
+    module: mas.library.standard.plugins.topology.shapes
+    class: SmallWorld
+    shortcuts:
+      - small_world
+    description: A ring lattice of k nearest neighbours with seeded rewiring.
+  - type: topology
+    name: custom
+    urn: mas.topology.custom
+    module: mas.library.standard.plugins.topology.shapes
+    class: Custom
+    shortcuts:
+      - custom
+    description: The channels written out as a list of pairs.
 
 defaults:
   tool_provider: local

@@ -326,6 +326,21 @@ practical examples.
 | `LocalToolProvider` | `mas.library.standard.plugins.tools.local` | `library-standard` |
 | `MCPToolProvider`   | `library_ioa.plugins.mcp.provider`         | `library-ioa`      |
 
+### Topology
+
+| Class           | Full module path                               | Library            |
+| --------------- | ---------------------------------------------- | ------------------ |
+| `Custom`        | `mas.library.standard.plugins.topology.shapes` | `library-standard` |
+| `FullMesh`      | `mas.library.standard.plugins.topology.shapes` | `library-standard` |
+| `P2pPairs`      | `mas.library.standard.plugins.topology.shapes` | `library-standard` |
+| `Partitioned`   | `mas.library.standard.plugins.topology.shapes` | `library-standard` |
+| `Pipeline`      | `mas.library.standard.plugins.topology.shapes` | `library-standard` |
+| `Ring`          | `mas.library.standard.plugins.topology.shapes` | `library-standard` |
+| `SharedChannel` | `mas.library.standard.plugins.topology.shapes` | `library-standard` |
+| `SmallWorld`    | `mas.library.standard.plugins.topology.shapes` | `library-standard` |
+| `Star`          | `mas.library.standard.plugins.topology.shapes` | `library-standard` |
+| `Tree`          | `mas.library.standard.plugins.topology.shapes` | `library-standard` |
+
 ### Transport_Classifier
 
 | Class                     | Full module path                      | Library       |
@@ -393,6 +408,7 @@ A plugin type listed here is a retired spelling. Lookups under it still resolve 
 | `CopyDirRelatedState`                   | related_state        | `library-standard`  |
 | `CorruptLayer`                          | layer                | `library-standard`  |
 | `CotPlugin`                             | design_pattern       | `library-standard`  |
+| `Custom`                                | topology             | `library-standard`  |
 | `DatabricksLLMProvider`                 | llm_provider         | `library-standard`  |
 | `DatabricksLLMProvider`                 | layer                | `library-standard`  |
 | `DebugScriptPlugin`                     | governance           | `library-standard`  |
@@ -416,6 +432,7 @@ A plugin type listed here is a retired spelling. Lookups under it still resolve 
 | `FailLayer`                             | layer                | `library-standard`  |
 | `FaultInjectMiddleware`                 | layer                | `library-standard`  |
 | `FileSecretStore`                       | secret_store         | `library-standard`  |
+| `FullMesh`                              | topology             | `library-standard`  |
 | `GeminiLLMProvider`                     | llm_provider         | `library-standard`  |
 | `GeminiLLMProvider`                     | layer                | `library-standard`  |
 | `GitWorktreeRelatedState`               | related_state        | `library-standard`  |
@@ -468,7 +485,10 @@ A plugin type listed here is a retired spelling. Lookups under it still resolve 
 | `OpenRouterLLMProvider`                 | llm_provider         | `library-standard`  |
 | `OpenRouterLLMProvider`                 | layer                | `library-standard`  |
 | `OtelObservabilityPlugin`               | observability        | `library-telemetry` |
+| `P2pPairs`                              | topology             | `library-standard`  |
+| `Partitioned`                           | topology             | `library-standard`  |
 | `PauseSessionPlugin`                    | system_plugin        | `library-standard`  |
+| `Pipeline`                              | topology             | `library-standard`  |
 | `PlanExecutePlugin`                     | design_pattern       | `library-standard`  |
 | `PlotMultilevelTrajectoryKGStep`        | step                 | `library-kg`        |
 | `ReactPlugin`                           | design_pattern       | `library-standard`  |
@@ -478,12 +498,14 @@ A plugin type listed here is a retired spelling. Lookups under it still resolve 
 | `RequestHumanInputPlugin`               | system_plugin        | `library-standard`  |
 | `RetryLayer`                            | layer                | `library-standard`  |
 | `RetryOnErrorPlugin`                    | governance           | `library-standard`  |
+| `Ring`                                  | topology             | `library-standard`  |
 | `RunSkillScriptPlugin`                  | skill_shell          | `library-skills`    |
 | `RunSkillScriptSystemPlugin`            | system_plugin        | `library-skills`    |
 | `SampleGovernancePlugin`                | governance           | `library-standard`  |
 | `SemanticMemoryPlugin`                  | memory               | `library-standard`  |
 | `SendPlugin`                            | system_plugin        | `library-standard`  |
 | `SendTool`                              | engine_tool_provider | `library-standard`  |
+| `SharedChannel`                         | topology             | `library-standard`  |
 | `SignedBadge`                           | identity_scheme      | `library-standard`  |
 | `SinglePassPlugin`                      | design_pattern       | `library-standard`  |
 | `SkillCatalogPlugin`                    | skill_catalog        | `library-skills`    |
@@ -491,8 +513,10 @@ A plugin type listed here is a retired spelling. Lookups under it still resolve 
 | `SlidingWindowConversation`             | context_manager      | `library-standard`  |
 | `SlimAgentComm`                         | layer                | `library-ioa`       |
 | `SlimTransportClassifier`               | transport_classifier | `library-ioa`       |
+| `SmallWorld`                            | topology             | `library-standard`  |
 | `StackAgentComm`                        | agent_comm           | `library-standard`  |
 | `StackConversation`                     | context_manager      | `library-standard`  |
+| `Star`                                  | topology             | `library-standard`  |
 | `StateMachinePlugin`                    | design_pattern       | `library-standard`  |
 | `StdioHarnessLoop`                      | agent_loop           | `library-standard`  |
 | `StructuredLayer`                       | layer                | `library-standard`  |
@@ -501,6 +525,7 @@ A plugin type listed here is a retired spelling. Lookups under it still resolve 
 | `SummarizingConversation`               | context_manager      | `library-standard`  |
 | `ToyEchoMetric`                         | eval_metric          | `library-eval`      |
 | `TraceContextLayer`                     | agent_comm           | `library-standard`  |
+| `Tree`                                  | topology             | `library-standard`  |
 | `TreeOfThoughtsPlugin`                  | design_pattern       | `library-standard`  |
 | `UvicornWebServer`                      | webserver            | `library-ioa`       |
 | `ValidateKgStep`                        | step                 | `library-kg`        |

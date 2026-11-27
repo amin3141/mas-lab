@@ -33,6 +33,14 @@ from mas.runtime.spec.yaml_errors import YamlLoadError, safe_yaml_load
     default=None,
     help="Also run the named hardening checks over the files. production fails on one; default only prints.",
 )
+@click.option(
+    "--explain",
+    is_flag=True,
+    help=(
+        "Also print each group of every MAS and the agents it resolves to. On a folder, validate also warns "
+        "about a selector that names neither an agent nor a group, and about a group nothing refers to."
+    ),
+)
 def validate_cmd(
     paths: tuple[str, ...],
     kind: str | None,
@@ -41,6 +49,7 @@ def validate_cmd(
     resolve_refs: bool,
     overlays: tuple[str, ...],
     profile: str | None,
+    explain: bool,
 ) -> None:
     """Validate YAML manifests against docs/schemas (v1 + v2 kinds)."""
     if no_validate or not validation_enabled():
@@ -117,9 +126,29 @@ def validate_cmd(
             if not result.ok:
                 failed += 1
 
+    if explain:
+        _explain_groups(paths)
     if profile and _hardening_failed(paths, profile):
         failed += 1
     raise SystemExit(1 if failed else 0)
+
+
+def _explain_groups(paths: tuple[str, ...]) -> None:
+    """Print each group of every MAS read from ``paths``: its id, where it comes from, its members."""
+    from mas.ctl.validate.groups import explain_groups
+
+    for raw in paths:
+        path = Path(raw)
+        for file in [path] if path.is_file() else sorted(path.rglob("*.yaml")):
+            try:
+                loaded = safe_yaml_load(file.read_text(encoding="utf-8"))
+            except (OSError, YamlLoadError):
+                continue
+            if isinstance(loaded, dict) and str(loaded.get("kind") or "") == "MAS":
+                lines = explain_groups(loaded)
+                click.echo(f"groups  {file}" + ("" if lines else "  (none)"))
+                for line in lines:
+                    click.echo(f"  {line}")
 
 
 def _hardening_failed(paths: tuple[str, ...], profile: str) -> bool:

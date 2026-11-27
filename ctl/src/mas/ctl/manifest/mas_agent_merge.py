@@ -9,7 +9,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from mas.ctl.infra.identities import agency_row_id, workflow_peers
+from mas.ctl.infra.identities import agency_row_id, workflow_links
 from mas.ctl.manifest.agency_groups import name_group_member
 from mas.ctl.overlay.merge import (
     _ops_dict,
@@ -287,7 +287,9 @@ def compile_agent_spec(agent_manifest: dict[str, Any], workflow: dict[str, Any],
     self_id = agent_id.strip() or str((agent_manifest.get("metadata") or {}).get("name") or "").strip()
     if not self_id:
         return  # no identity, no next hops to compile: the agent keeps the shorthand it was given
-    peers = [{"id": peer} for peer in workflow_peers({"spec": {"workflow": workflow}}, self_id)]
+    delegates, reachable = workflow_links({"spec": {"workflow": workflow}}, self_id)
+    # a link a topology gives without a delegates_to is a peer the agent can send to, with no delegation tool
+    peers = [{"id": peer} for peer in delegates] + [{"id": peer, "delegate": False} for peer in reachable]
     communication = spec.setdefault("communication", {})
     if isinstance(communication, dict) and "peers" not in communication:
         communication["peers"] = peers

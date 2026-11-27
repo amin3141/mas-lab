@@ -137,8 +137,9 @@ properties:
           (merge_mas_overlay), not part of the generic x-merge dispatch, and
           not meaningful to set in this object form on a base MAS manifest
           (there's nothing yet to override/remove from). Reserved keys
-          $entry, $all, $not-entry, and $delegates expand onto agency ids
-          after this overlay's workflow patch.
+          $entry and $all expand onto agency ids after this overlay's workflow
+          patch. A group id (count, spec.agency.groups, or one a topology
+          publishes) as a key patches every member.
         oneOf:
           - type: array
             default: []
@@ -293,6 +294,55 @@ properties:
             default: []
             items:
               $ref: "./fragments/workflow-node.schema.yaml"
+
+      topology:
+        description: >
+          Who may reach whom, as a named shape instead of a list of links, or a list of named layers laid over each
+          other. mas-ctl expands it over the agents of spec.agency.agents into the next hops each agent gets
+          (workflow.nodes[].delegates_to), the entry agent when workflow.entry is not set, and the groups the shapes
+          name (hub, leaves, level-1, ...; <layer>.<group> with layers, plus one group per layer). A hand-written
+          delegates_to is added on top of the shapes. A topology is communication only: it never says who owns a
+          task. An overlay that sets topology replaces it.
+        x-merge:
+          strategy: replace
+        oneOf:
+          - type: string
+            minLength: 1
+            description: "A shape with its defaults, e.g. ring or full_mesh."
+          - type: object
+            additionalProperties: false
+            required: [kind]
+            properties:
+              kind:
+                type: string
+                description: >
+                  An installed topology plugin: p2p_pairs, full_mesh, star, ring, tree, shared_channel, pipeline,
+                  partitioned, small_world or custom.
+              params:
+                type: object
+                description: "Parameters of the shape (hub, fanout, directed, parts, k, p, seed, links, ...). An unknown key is an error."
+                default: {}
+          - type: array
+            minItems: 1
+            items:
+              type: object
+              additionalProperties: false
+              required: [name, kind]
+              properties:
+                name:
+                  type: string
+                  description: "Layer name, unique, no dot. The layer publishes a group under it."
+                kind:
+                  type: string
+                  description: "An installed topology plugin."
+                agents:
+                  type: array
+                  items:
+                    type: string
+                  description: "Agent ids and groups (count, authored, or published by another layer) the layer covers. Default: every agent."
+                params:
+                  type: object
+                  default: {}
 
       tools_ref:
         type: [string, "null"]

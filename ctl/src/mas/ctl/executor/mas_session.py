@@ -405,7 +405,6 @@ def prepare_delegation_entry_session(
         flavour_spec=compose.bind.flavour_spec,
         parent_spec=compose.mas_config,
         entry_id=entry_id,
-        delegate_ids=tuple(peers or ()),
     )
     return PreparedEntrySession(
         instance=instance,
@@ -496,7 +495,7 @@ def wire_peer_delegation(
         str(target)
         for node in ((spec.get("workflow") or {}).get("nodes") or [])
         if isinstance(node, dict)
-        for target in (node.get("delegates_to") or [])
+        for target in [*(node.get("delegates_to") or []), *(node.get("peers") or [])]
         if str(target).strip()
     }
     # Every agent can reach the in-process agents and the peers it names; a chain route replaces the

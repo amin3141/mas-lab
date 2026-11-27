@@ -104,7 +104,9 @@ def _name(value: object) -> str:
 def communication_peers(manifest: dict | None) -> list[dict[str, Any]] | None:
     """This agent's peers as ``spec.communication.peers`` declares them, or ``None`` when it declares none.
 
-    Each entry is ``{id, enabled?, disabled_by?}``; a bare string is an enabled peer. mas-ctl writes this list
+    Each entry is ``{id, enabled?, disabled_by?, delegate?}``; a bare string is an enabled peer that is offered
+    as a delegation. ``delegate: false`` keeps the peer reachable (send, governance) with no ``delegate_to_<id>``
+    tool. mas-ctl writes this list
     from the MAS manifest, so an agent run alone sees only its own next hops. A peer is declared whether or not
     it is currently available.
     """
@@ -123,6 +125,11 @@ def communication_peers(manifest: dict | None) -> list[dict[str, Any]] | None:
         seen.add(name)
         out.append({**entry, "id": name})
     return out
+
+
+def _not_delegated(manifest: dict | None) -> frozenset[str]:
+    """Declared peers marked ``delegate: false``: reachable, but no delegation tool is offered for them."""
+    return frozenset(str(p["id"]) for p in communication_peers(manifest) or [] if p.get("delegate") is False)
 
 
 def unavailable_peers(spec: dict | None) -> frozenset[str]:
@@ -182,5 +189,5 @@ def openai_delegation_tools(
             },
         }
         for peer in delegation_targets(manifest, agent_id=agent_id)
-        if peer not in unavailable_peers((manifest or {}).get("spec"))
+        if peer not in unavailable_peers((manifest or {}).get("spec")) and peer not in _not_delegated(manifest)
     ]

@@ -37,7 +37,7 @@ Terms: [glossary.md](../glossary.md). Hub: [README.md](README.md).
 ## Contents
 
 - [Top-level fields](#top-level-fields), [`metadata` fields](#metadata-fields), [`spec` fields](#spec-fields)
-- [Sub-schemas](#sub-schemas): `intent`, ModelEntry, Agency, AgentEntry, Workflow, WorkflowNode, Transport, Framework, MemoryStores, Telemetry
+- [Sub-schemas](#sub-schemas): `intent`, ModelEntry, Agency, AgentEntry, Workflow, WorkflowNode, Topology, Transport, Framework, MemoryStores, Telemetry
 - [Topology, workflow, and routing](#topology-workflow-and-routing), [Concurrency model](#concurrency-model)
 - [Standalone workflow manifest](#standalone-workflow-manifest-kind-workflow)
 - [Schema source](#schema-source)
@@ -82,6 +82,7 @@ No fields are required; an empty `spec: {}` is valid.
 | `agency` | object | — | Participants and delegation targets. See [`Agency`](#agency). |
 | `agents` | array | `[]` | Short-form agent references or inline Agent definitions. Same effect as `agency.agents` on a base manifest. In a MAS overlay, `spec.patch.agents` accepts per-agent patches or `$op` collection operations. |
 | `workflow` | object | — | Entry point and delegation graph. See [`Workflow`](#workflow). |
+| `topology` | object | — | Who may reach whom, as a named shape. See [`Topology`](#topology). |
 | `transport` | object | — | Communication protocol config (not read at run time in this release). See [`Transport`](#transport). |
 | `framework` | object | — | Framework surface adapter. See [`Framework`](#framework). |
 | `tools_ref` | `string` \| null | `null` | MAS-level logical tool-set name (lowercase id, no paths or extensions) for an infra `ToolRegistry`. Validated only; this release does not load tools from it. Declare tools on each agent's `spec.tools`. |
@@ -336,6 +337,7 @@ _Used by:_ `spec.workflow.nodes[]`
 | ------- | ------ | ---------- | --------- | ------------- |
 | `id` | `string` | **yes** | — | Node identifier. Must match an `agency.agents[].id`. |
 | `delegates_to` | `string[]` | no | `[]` | IDs of leftover `delegate_to_<id>` tools offered to the model. A pattern that sends itself uses this list as the next hop. An empty list means none of those tools. Deprecated, still supported, no removal date. An empty list does not warn. |
+| `peers` | `string[]` | no | `[]` | IDs of agents this node can reach without delegating to them: the agent declares them as peers (send path and governance keep them) and the model is offered no `delegate_to_<id>` tool. `spec.topology` writes it; you may write it too. A name also in `delegates_to` is a delegation. |
 | `role` | `string` | no | — | Role label, informational. |
 | `agent` | `string` | no | — | Agent id override, for when the node id differs from the agent id. |
 | `dispatch` | `string` | no | — | Deprecated, still accepted, ignored. Validation warns once and lists the nodes that set it. A node does not fan out to its peers; the model chooses parallel tool calls. |
@@ -343,6 +345,101 @@ _Used by:_ `spec.workflow.nodes[]`
 | `description` | `string` | no | `""` | Node description, informational. |
 
 `mas-ctl validate`, `compose`, and `run-mas` print one warning per compose when any node has a non-empty list. A second compose prints it again. `--no-validate` is silent. Overlay patches that set a non-empty list warn too.
+
+---
+
+### Topology
+
+_Used by:_ `spec.topology`
+
+A shape instead of a list of links. `kind` names an installed `topology` plugin and `params` configures it. mas-ctl expands the shape over the agents of `spec.agency.agents` (in order, after `count` groups are expanded) into what the rest of the system already reads: each agent's reachable peers (`workflow.nodes[].peers`), the entry agent when `workflow.entry` is not set, and the groups the shape names.
+
+**Communication, not collaboration.** A topology says who can reach whom and in which direction. It never says who owns a task, who decides or when to stop. A quick test: replace every message body by random bytes. What still works is communication (reaching, direction, delivery, bounded buffers); what breaks is collaboration (delegating a task and waiting for the answer, voting, a stop rule).
+
+| Communication (topology and channels) | Collaboration (what agents do with the channels) |
+| --- | --- |
+| `topology` shapes and layers, channel direction, `selector`, `delivery`, `defer`, `reply_to`, bounded buffers | delegation (`delegates_to`), decision rule, termination rule, floor, debate and vote bundles |
+
+A protocol such as A2A mixes both: a transport plus a delegation lifecycle. A link declares which relationship it imposes (see [bundles](#bundles)).
+
+```yaml
+spec:
+  agency:
+    agents:
+      - {id: boss, ref: boss.yaml}
+      - {id: worker, ref: worker.yaml, count: 4}
+  topology:
+    kind: star
+    params: {hub: boss}      # boss reaches worker-1 .. worker-4; boss is the entry; groups: hub, leaves
+```
+
+| `kind` | Channels | `params` | Groups it publishes |
+| --- | --- | --- | --- |
+| `p2p_pairs` | agents paired in roster order, each pair both ways | none (an even roster) | `pair-1`, `pair-2`, ... |
+| `full_mesh` | every pair of agents | none | none |
+| `star` | the hub reaches each other agent | `hub` (default: first agent), `directed` (default `true`; `false` lets leaves answer) | `hub`, `leaves` |
+| `ring` | each agent to its two neighbours, the last joined to the first | `directed` (default `false`; `true` makes a one-way loop: each agent reaches only the next) | none |
+| `tree` | a complete tree filled level by level, parent to children | `fanout` (required), `levels` (optional check), `directed` | `root`, `level-0` .. `level-N`, `leaves` |
+| `shared_channel` | one channel every agent shares: whoever speaks, all others hear | none | none |
+| `pipeline` | a path, each agent hands over to the next | `order` (default: roster order), `directed` | `first`, `last` |
+| `partitioned` | disjoint parts, each a full mesh inside, closed to the others | `parts` (lists of agent ids covering the roster once) | `part-1`, `part-2`, ... |
+| `small_world` | a ring lattice of the `k` nearest neighbours, each link rewired with probability `p` | `k` (even), `p` (0 to 1), `seed` | none |
+| `custom` | the pairs you list | `links` (`[from, to]` pairs), `directed` | none |
+
+Rules:
+
+- An unknown `params` key, a parameter that does not fit the roster (a `hub` that is not an agent, an odd roster for `p2p_pairs`) and an unknown `kind` are errors that `mas-ctl validate` reports.
+- A hand-written `delegates_to` is laid on top of the shape: each agent reaches what the shape gives it (a peer) and what the manifest wrote (a delegation, also reachable), duplicates dropped. A name there may be an agent or a group (one a shape publishes included); anything else is an error. `mas-ctl validate` warns when a written link breaks a guarantee the shape declares (a tree stays acyclic, a pipeline keeps its degree), and `mas-ctl compile --explain` shows, for each link, whether the shape or the manifest gave it. Expanding twice gives the same result.
+- The groups a shape publishes (`hub`, `leaves`, `level-N`, `pair-N`, `part-N`) are names for selecting agents, nothing more. They are not a shared channel and not a conversation: in a `star`, `leaves` names the leaf agents, and the leaves cannot reach each other. Only `shared_channel` (one channel every member shares) is a conversation among all its members. A published group cannot share an id with an agent or with a group of `spec.agency.groups`.
+- An overlay that sets `topology` replaces it whole, so a sweep over shapes is one overlay value per shape. Roster size is a separate overlay (`count`): the same shape applies at any size.
+- Select the groups anywhere a selector takes an agent: a Control or Flavour `agents:`, an overlay `patch.agents` key, `bind.agents`. `mas-ctl validate <folder> --explain` prints each group and its members, and warns about selectors that name neither an agent nor a group.
+- A shared channel is carried today as every member reaching every other. A topology is a plugin: write a new shape by implementing `expand`, `validate`, `groups`, `entry`, `invariants` and `reconfigure` (all pure functions) on `mas.library.standard.lib.topology.Topology`.
+- The plugin declares what its shape guarantees (`connected`, `acyclic`, `max_degree`, `channel_count`, `diameter`) and the conformance tests check it. `properties` reports the same numbers, plus `cut_agents` (agents whose loss alone splits the rest), for any roster.
+
+**Smallest use.** A shape with its defaults is one line: `topology: ring` (any shape that needs no parameter: `full_mesh`, `shared_channel`, `pipeline`, `ring`, `p2p_pairs`). A shape that needs one adds it under `params`: `topology: {kind: star, params: {hub: boss}}`. Nothing else is required: the roster, the entry agent and the groups come from the agency and the shape.
+
+**Write your own topology.** A topology is a plugin of type `topology`: subclass `Topology`, set `kind`, list the `params` it reads in `allowed`, and return the channels. That is all that is required; the conformance suite (`library-standard/tests/test_topology_conformance.py`) runs the same checks on yours as on ours.
+
+```python
+from mas.library.standard.lib.topology import Channel, Topology
+
+class Spoke(Topology):
+    """The first agent reaches all the others, one way."""
+    kind = "spoke"
+
+    def channels(self, agents, params):
+        return [Channel((agents[0], a), directed=True) for a in agents[1:]]
+```
+
+Register it under `topology` in your library's `library.yaml` and write `topology: spoke`. Optional, recommended: `groups` and `entry` (names for selecting agents, a default entry), `invariants` (guarantees the suite checks), `reconfigure` (an answer to a failure) and `net`, a `NetReading` that says how the shape reads as a Petri net (what tells messages apart, what waits, where there is a choice, which arcs inhibit or only read). Nothing fails when `net` is absent: `mas-ctl compile --explain` shows it as undeclared. Our shapes declare it.
+
+A collaboration plugin that needs to know who can reach whom reads a `TopologyView` (`mas.library.standard.lib.topology.view`): the members of a group, whether one agent reaches another, hop distances, the hub and the levels a shape published, and `properties` over a set of agents. It is read-only data built by `mas-ctl` from the expanded topology.
+
+**Layers.** `spec.topology` may also be a list of named layers laid over each other, each one a shape over some of the agents:
+
+```yaml
+spec:
+  agency:
+    agents:
+      - {id: lead, ref: lead.yaml}
+      - {id: scout, ref: scout.yaml, count: 2}
+      - {id: worker, ref: worker.yaml, count: 4}
+  topology:
+    - {name: spine,  kind: ring,      agents: [lead, scout]}          # lead and the scouts in a ring
+    - {name: crowd,  kind: full_mesh, agents: [worker]}               # the workers, all talking to each other
+    - {name: bridge, kind: custom,    agents: [lead, worker], params: {links: [[lead, worker-1]]}}
+```
+
+- `agents` lists agent ids and groups: a `count` group, a group of `spec.agency.groups`, or a group an other layer published (`spine`, `spine.hub`). Left out, the layer covers every agent.
+- The channels of the layers add up: reaching an agent through two layers is still reaching it, so layers cannot conflict and their order in the list does not change the result (layers are laid in the order of their names).
+- Each layer publishes a group under its `name` (the agents it covers), and the groups of its shape as `<name>.<group>` (`spine.hub`, `crowd.leaves`). A single shape, written without layers, keeps the plain names (`hub`, `leaves`).
+- A layer naming itself, two layers covering each other, a name that is neither an agent nor a group, a duplicate layer name and a published group that shares an id with an agent are errors. A shape's guarantees are judged on its own layer's channels (plus the written links among its agents).
+- The entry agent comes from the layer that names one; with several layers that disagree, set `workflow.entry`.
+- A running MAS reconfigures per layer: `reconfigure_plan` asks each layer about the event, and a pair that another layer still gives stays switched on. A link written in `delegates_to` is not known to the layers and is switched off with the rest.
+
+**What a link does for the model.** What a shape gives is reachability. mas-ctl writes it into the node's `peers` and, from there, into the agent's `communication.peers` marked `delegate: false`: the agent can send to those peers (the send path and governance keep them) but the model is offered no `delegate_to_<id>` tool for them. Delegation is collaboration and is stated separately: a name in `delegates_to` (or a bundle that delegates) is a delegation and gets its tool as before. `topology: star` alone therefore lets the hub reach every leaf; adding `delegates_to: [leaves]` on the hub makes it delegate to them.
+
+**Changing the shape of a running MAS.** A shape can answer an event with channel changes: `reconfigure` takes `{"type": "member_failed", "agent": id}` (every shape: the member's channels go; `ring` closes up around it) or `{"type": "leader_elected", "agent": id}` (`star`: the hub moves). `mas.ctl.session.topology_control.apply_topology_deltas` applies them through the running-spec facade: a channel that goes becomes `disable_peer` on the sender's session, a channel that comes back becomes `enable_peer`. Each is recorded and replay-safe. The running spec cannot add a peer an agent never declared, so such a change is returned as unapplied; declare the pair at the start to be able to switch it.
 
 ---
 

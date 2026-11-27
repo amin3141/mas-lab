@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from mas.ctl.manifest.agency_groups import agency_group_findings
+from mas.ctl.manifest.agency_groups import agency_group_findings, topology_invariant_warnings
 from mas.ctl.overlay.normalize import normalize_overlay
 from mas.ctl.validate.providers import check_provider_tool_claims
 from mas.ctl.validate.refs import check_refs, resolve_refs_enabled
@@ -394,6 +394,8 @@ def validate_data(
     if resolved_kind == "mas":
         for msg in agency_group_findings(data):
             result.issues.append(ValidationIssue("error", msg, path="spec.agency.agents"))
+        for msg in topology_invariant_warnings(data):
+            result.issues.append(ValidationIssue("warning", msg, path="spec.topology"))
 
     if resolved_kind in {"agent", "mas"}:
         from mas.ctl.validate.deprecations import collect_agent_control_keys_deprecation
@@ -548,8 +550,27 @@ def validate_tree(
 ) -> list[ValidationResult]:
     """Validate all *.yaml under root."""
     results: list[ValidationResult] = []
+    documents: list[tuple[str, dict[str, Any]]] = []
     for path in sorted(root.rglob("*.yaml")):
         if path.name.startswith("."):
             continue
         results.append(validate_file(path, strict=strict, resolve_refs=resolve_refs))
+        try:
+            loaded = safe_yaml_load(path.read_text(encoding="utf-8"), source=str(path))
+        except (OSError, YamlLoadError):
+            continue
+        if isinstance(loaded, dict):
+            documents.append((str(path), loaded))
+    from mas.ctl.validate.groups import tree_group_findings
+
+    warnings = tree_group_findings(documents)
+    if warnings:
+        results.append(
+            ValidationResult(
+                ok=True,
+                kind="groups",
+                source=str(root),
+                issues=[ValidationIssue("warning", message) for message in warnings],
+            )
+        )
     return results

@@ -124,12 +124,38 @@ def _all_groups(rows: list[Any], authored: Any) -> dict[str, list[str]]:
 
 
 def expand_agency_groups(mas: dict[str, Any]) -> dict[str, Any]:
-    """Return *mas* with groups expanded. A document without ``count`` or ``groups`` comes back unchanged.
+    """Return *mas* with groups expanded. A document without ``count``, ``groups`` or ``topology`` comes back unchanged.
+
+    ``count`` entries and authored groups expand first; then ``spec.topology`` (see ``mas.ctl.manifest.topology``)
+    writes each agent's peers and the groups its shape names.
 
     Raises :class:`AgencyGroupError` for an invalid count or group, a missing ref, a generated id that
     collides with another agent or a workflow node, a group named as the entry agent with more than one
     member, or ``count`` on the short-form ``spec.agents``.
     """
+    return _expand_topology(_expand_groups(mas))
+
+
+def _expand_topology(mas: dict[str, Any]) -> dict[str, Any]:
+    from mas.ctl.manifest.topology import TopologySpecError, expand_topology
+
+    try:
+        return expand_topology(mas)
+    except TopologySpecError as exc:
+        raise AgencyGroupError(str(exc)) from exc
+
+
+def topology_invariant_warnings(mas: dict[str, Any]) -> list[str]:
+    """Warnings for hand-written links that break a guarantee of a topology shape. Empty without a topology."""
+    from mas.ctl.manifest.topology import invariant_findings
+
+    try:
+        return invariant_findings(expand_agency_groups(mas))
+    except (AgencyGroupError, ValueError):
+        return []
+
+
+def _expand_groups(mas: dict[str, Any]) -> dict[str, Any]:
     spec = mas.get("spec")
     if not isinstance(spec, dict):
         return mas
